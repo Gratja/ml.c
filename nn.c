@@ -1,4 +1,4 @@
-/* JAGRAT AGRAWAL */
+
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define INPUT_LAYER_SIZE 2
-#define HIDDEN_LAYER_SIZE 2
+#define HIDDEN_LAYER_SIZE 8
 #define OUTPUT_LAYER_SIZE 1
 #define EPOCHS 20000
 
@@ -55,11 +55,13 @@ float random(float min, float max)
 	return min + scale * (max - min);
 }
 
-void random_fill(int length, Vector *vec)
+void random_fill(int length, Vector *vec, int fan_in, int fan_out)
 {
+	float limit = sqrtf(6.0f / (float)(fan_in + fan_out));
 	for (int i = 0; i < length; i++)
 	{
-		float rand_n = random(-1.0, 1.0);
+		float scale = (float)rand() / (float)RAND_MAX;
+		float rand_n = -limit + scale * (2.0f * limit);
 		push(rand_n, vec);
 	}
 }
@@ -80,13 +82,14 @@ float dot(Vector *a, Vector *b)
 }
 
 /* data */
+int m = 4;
 float x_data[4][2] = {{1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f}};
 float y_data[] = {1.0f, 0.0f, 1.0f, 0.0f};
 
 Vector X[4];
 Vector y;
 
-float lr = 0.01;
+float lr = 0.05;
 
 /* activation function */
 float sigmoid(float z)
@@ -118,9 +121,11 @@ Vector B1;
 Vector B2;
 
 /* forward pass */
-void forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
+Vector forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
 {
 
+	Vector res;
+	empty_init(&res);
 	// We loop by number of hidden layers because thats how many biases there are
 	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
 	{
@@ -136,7 +141,9 @@ void forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
 		push(z2i, z2);
 		float activated_2_i = sigmoid(z2i);
 		push(activated_2_i, a2);
+		push(activated_2_i, &res);
 	}
+	return res;
 }
 
 grad backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vector w2[])
@@ -193,9 +200,9 @@ int main()
 
 	/* setup */
 	// seed for reproducibility
-	srand(778871);
+	srand(1);
 
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < m; i++)
 	{
 		init(x_data[i], sizeof(x_data[i]), &X[i]);
 	}
@@ -213,20 +220,19 @@ int main()
 	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
 	{
 		empty_init(&W1[i]);
-		random_fill(INPUT_LAYER_SIZE, &W1[i]);
+		random_fill(INPUT_LAYER_SIZE, &W1[i], INPUT_LAYER_SIZE, HIDDEN_LAYER_SIZE);
 	}
 	for (int i = 0; i < OUTPUT_LAYER_SIZE; i++)
 	{
 		empty_init(&W2[i]);
-		random_fill(HIDDEN_LAYER_SIZE, &W2[i]);
+		random_fill(HIDDEN_LAYER_SIZE, &W2[i], HIDDEN_LAYER_SIZE, OUTPUT_LAYER_SIZE);
 	}
 
-	int m = 4;
 	for (int epoch = 0; epoch < EPOCHS; epoch++)
 	{
 		grad_acc acc;
 		zero_grad(&acc);
-		for (int i = 0; i < 4; i++)
+		for (int i = 0; i < m; i++)
 		{
 			// empty init cache values
 			Vector a1;
@@ -252,24 +258,34 @@ int main()
 				free_vec(&sample.dw1[k]);
 		}
 
-		for (int i = 0; i < 2; i++)
+		for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
 		{
-			W1[i].data[0] -= lr * (acc.dw1[i][0] / m);
-			W1[i].data[1] -= lr * (acc.dw1[i][1] / m);
+			for (int j = 0; j < INPUT_LAYER_SIZE; j++)
+			{
+				W1[i].data[j] -= lr * (acc.dw1[i][j] / m);
+			}
 			B1.data[i] -= lr * (acc.db1[i] / m);
 			W2[0].data[i] -= lr * (acc.dw2[i] / m);
 		}
 		B2.data[0] -= lr * (acc.db2 / m);
 	}
 
-	Vector a1;
-	Vector a2;
-	Vector z1;
-	Vector z2;
-	empty_init(&a1);
-	empty_init(&a2);
-	empty_init(&z1);
-	empty_init(&z2);
-	forward_pass(&X[1], &a1, &a2, &z1, &z2);
-	print_vec(&a2);
+	// son tf is this   ;(
+	for (int i = 0; i < m; i++)
+	{
+		Vector a1;
+		Vector a2;
+		Vector z1;
+		Vector z2;
+		empty_init(&a1);
+		empty_init(&a2);
+		empty_init(&z1);
+		empty_init(&z2);
+		forward_pass(&X[i], &a1, &a2, &z1, &z2);
+		print_vec(&a2);
+		free_vec(&a1);
+		free_vec(&a2);
+		free_vec(&z1);
+		free_vec(&z2);
+	}
 }
