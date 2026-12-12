@@ -36,6 +36,7 @@ void push(float arg, Vector *vec)
 		float *temp = realloc(vec->data, vec->capacity * 2);
 		if (temp == NULL)
 		{
+			printf("ALLOC FAILED");
 			free(vec->data);
 			return;
 		}
@@ -57,7 +58,7 @@ void init(float init_arr[], size_t s, Vector *vec)
 	vec->data = malloc(s);
 	if (vec->data == NULL)
 	{
-		printf("ALLOC FAILED!!");
+		printf("ALLOC FAILED");
 		free(vec->data);
 	}
 	memcpy(vec->data, init_arr, s);
@@ -86,7 +87,7 @@ void empty_init(Vector *vec)
 	vec->data = malloc(1 * sizeof(float));
 	if (vec->data == NULL)
 	{
-		printf("ALLOC FAILED!!");
+		printf("ALLOC FAILED");
 		free(vec->data);
 	}
 	vec->length = 0;

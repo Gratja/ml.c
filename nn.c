@@ -83,6 +83,7 @@ float dot(Vector *a, Vector *b)
 
 /* data */
 int m = 4;
+// xor dataset
 float x_data[4][2] = {{1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f}};
 float y_data[] = {1.0f, 0.0f, 1.0f, 0.0f};
 
