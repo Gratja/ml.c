@@ -95,18 +95,18 @@ float lr = 0.05;
 /* activation function */
 float sigmoid(float z)
 {
-	return 1 / (1 + exp(-z));
+	return 1.0f / (1.0f + expf(-z));
 }
 
 float relu(float z)
 {
-	if (z > 0.0)
+	if (z > 0.0f)
 	{
 		return z;
 	}
 	else
 	{
-		return 0.0;
+		return 0.0f;
 	}
 }
 
