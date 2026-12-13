@@ -124,24 +124,24 @@ Vector B2;
 /* forward pass */
 Vector forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
 {
-
+	// get rid of the res later
 	Vector res;
 	empty_init(&res);
 	// We loop by number of hidden layers because thats how many biases there are
 	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
 	{
 		float zi = dot(&W1[i], X) + B1.data[i];
-		push(zi, z1);
+		z1->data[i] = zi;
 		float activated_i = relu(zi);
-		push(activated_i, a1);
+		a1->data[i] = activated_i;
 	}
 
 	for (int i = 0; i < OUTPUT_LAYER_SIZE; i++)
 	{
 		float z2i = dot(&W2[i], a1) + B2.data[i];
-		push(z2i, z2);
+		z2->data[i] = z2i;
 		float activated_2_i = sigmoid(z2i);
-		push(activated_2_i, a2);
+		a2->data[i] = activated_2_i;
 		push(activated_2_i, &res);
 	}
 	return res;
@@ -229,34 +229,37 @@ int main()
 		random_fill(HIDDEN_LAYER_SIZE, &W2[i], HIDDEN_LAYER_SIZE, OUTPUT_LAYER_SIZE);
 	}
 
+	// empty activation and aggregation vectors inited to be populated
+	Vector a1, a2, z1, z2;
+	a1.data  = z1.data = malloc(sizeof(float) * HIDDEN_LAYER_SIZE);
+	a2.data  = z2.data = malloc(sizeof(float) * OUTPUT_LAYER_SIZE);
+	a1.length = z1.length = HIDDEN_LAYER_SIZE;
+	z2.length = a2.length = OUTPUT_LAYER_SIZE;
+	a1.capacity  = z1.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
+	a2.capacity  = z2.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
+
+	if (a1.data == NULL || a2.data == NULL)
+	{
+		printf("ALLOC FAILED");
+		return 1;					
+	}
+
+	grad sample;
+	
 	for (int epoch = 0; epoch < EPOCHS; epoch++)
 	{
 		grad_acc acc;
 		zero_grad(&acc);
+
+		// stores gradients
 		for (int i = 0; i < m; i++)
 		{
 			// empty init cache values
-			Vector a1;
-			Vector a2;
-			Vector z1;
-			Vector z2;
-			empty_init(&a1);
-			empty_init(&a2);
-			empty_init(&z1);
-			empty_init(&z2);
+			
 			forward_pass(&X[i], &a1, &a2, &z1, &z2);
-			grad sample = backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2);
+			sample = backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2);
 			accumulate_grad(&acc, &sample);
 
-			// free
-			free_vec(&a1);
-			free_vec(&a2);
-			free_vec(&z1);
-			free_vec(&z2);
-			free_vec(&sample.db1);
-			free_vec(&sample.dw2);
-			for (int k = 0; k < HIDDEN_LAYER_SIZE; k++)
-				free_vec(&sample.dw1[k]);
 		}
 
 		for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
@@ -271,22 +274,10 @@ int main()
 		B2.data[0] -= lr * (acc.db2 / m);
 	}
 
-	// son tf is this   ;(
+	
 	for (int i = 0; i < m; i++)
 	{
-		Vector a1;
-		Vector a2;
-		Vector z1;
-		Vector z2;
-		empty_init(&a1);
-		empty_init(&a2);
-		empty_init(&z1);
-		empty_init(&z2);
 		forward_pass(&X[i], &a1, &a2, &z1, &z2);
 		print_vec(&a2);
-		free_vec(&a1);
-		free_vec(&a2);
-		free_vec(&z1);
-		free_vec(&z2);
 	}
 }
