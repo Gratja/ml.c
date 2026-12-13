@@ -9,7 +9,7 @@
 #define INPUT_LAYER_SIZE 2
 #define HIDDEN_LAYER_SIZE 8
 #define OUTPUT_LAYER_SIZE 1
-#define EPOCHS 20000
+#define EPOCHS 200
 
 typedef struct
 {
@@ -17,37 +17,15 @@ typedef struct
 	float db1[HIDDEN_LAYER_SIZE];
 	float dw2[HIDDEN_LAYER_SIZE]; // dw2 has HIDDEN_LAYER_SIZE entries (a1 has that length)
 	float db2;
-} grad_acc;
-
-typedef struct
-{
-	Vector db1;
-	float db2;
-	Vector dw2;
-	Vector dw1[HIDDEN_LAYER_SIZE];
 } grad;
 
 /* helper functions */
 
-void zero_grad(grad_acc *g)
+void zero_grad(grad *g)
 {
 	memset(g, 0, sizeof(*g));
 }
 
-void accumulate_grad(grad_acc *acc, grad *sample)
-{
-	// accumulate_grad: db2 and dw2 are outside the j loop
-	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
-	{
-		for (int j = 0; j < INPUT_LAYER_SIZE; j++)
-		{
-			acc->dw1[i][j] += sample->dw1[i].data[j];
-		}
-		acc->db1[i] += sample->db1.data[i];
-		acc->dw2[i] += sample->dw2.data[i];
-	}
-	acc->db2 += sample->db2;
-}
 
 float random(float min, float max)
 {
@@ -122,11 +100,8 @@ Vector B1;
 Vector B2;
 
 /* forward pass */
-Vector forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
+void forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
 {
-	// get rid of the res later
-	Vector res;
-	empty_init(&res);
 	// We loop by number of hidden layers because thats how many biases there are
 	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
 	{
@@ -142,16 +117,13 @@ Vector forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
 		z2->data[i] = z2i;
 		float activated_2_i = sigmoid(z2i);
 		a2->data[i] = activated_2_i;
-		push(activated_2_i, &res);
 	}
-	return res;
 }
 
-grad backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vector w2[])
+void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vector w2[], grad *gradients)
 {
 	/* backprop here */
 	/* chain rule so we gotta make all these derivatives */
-	grad gradient;
 
 	float delta = (a2->data[0]) - y;
 	Vector dw2;
@@ -163,9 +135,6 @@ grad backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 	}
 
 	float db2 = delta;
-
-	gradient.dw2 = dw2;
-	gradient.db2 = db2;
 
 	Vector dw1[HIDDEN_LAYER_SIZE];
 	Vector db1;
@@ -183,10 +152,17 @@ grad backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 		push(delta1, &db1);
 	}
 
-	memcpy(gradient.dw1, dw1, sizeof(dw1));
-	gradient.db1 = db1;
+	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
+	{
+		for (int j = 0; j < INPUT_LAYER_SIZE; j++)
+		{
+			gradients->dw1[i][j] += dw1[i].data[j];
+		}
+		gradients->db1[i] += db1.data[i];
+		gradients->dw2[i] += dw2.data[i];
+	}
+	gradients->db2 += db2;
 
-	return gradient;
 }
 
 // void train(int epochs)
@@ -231,35 +207,34 @@ int main()
 
 	// empty activation and aggregation vectors inited to be populated
 	Vector a1, a2, z1, z2;
-	a1.data  = z1.data = malloc(sizeof(float) * HIDDEN_LAYER_SIZE);
-	a2.data  = z2.data = malloc(sizeof(float) * OUTPUT_LAYER_SIZE);
+	a1.data = malloc(sizeof(float) * HIDDEN_LAYER_SIZE);
+	z1.data = malloc(sizeof(float) * HIDDEN_LAYER_SIZE);
+	a2.data = malloc(sizeof(float) * OUTPUT_LAYER_SIZE);
+	z2.data = malloc(sizeof(float) * OUTPUT_LAYER_SIZE);
 	a1.length = z1.length = HIDDEN_LAYER_SIZE;
 	z2.length = a2.length = OUTPUT_LAYER_SIZE;
 	a1.capacity  = z1.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
 	a2.capacity  = z2.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
 
-	if (a1.data == NULL || a2.data == NULL)
+	if (a1.data == NULL || a2.data == NULL || z1.data == NULL || z2.data == NULL)
 	{
 		printf("ALLOC FAILED");
 		return 1;					
 	}
 
-	grad sample;
+	grad acc;
+	zero_grad(&acc);
 	
 	for (int epoch = 0; epoch < EPOCHS; epoch++)
 	{
-		grad_acc acc;
-		zero_grad(&acc);
+
 
 		// stores gradients
 		for (int i = 0; i < m; i++)
 		{
-			// empty init cache values
-			
+			// empty init cache values	
 			forward_pass(&X[i], &a1, &a2, &z1, &z2);
-			sample = backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2);
-			accumulate_grad(&acc, &sample);
-
+			backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2, &acc);
 		}
 
 		for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
