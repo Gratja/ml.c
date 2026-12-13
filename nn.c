@@ -1,5 +1,3 @@
-
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -222,8 +220,8 @@ int main()
 		return 1;					
 	}
 
-	grad acc;
-	zero_grad(&acc);
+	grad gradients;
+	zero_grad(&gradients);
 	
 	for (int epoch = 0; epoch < EPOCHS; epoch++)
 	{
@@ -234,19 +232,19 @@ int main()
 		{
 			// empty init cache values	
 			forward_pass(&X[i], &a1, &a2, &z1, &z2);
-			backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2, &acc);
+			backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2, &gradients);
 		}
 
 		for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
 		{
 			for (int j = 0; j < INPUT_LAYER_SIZE; j++)
 			{
-				W1[i].data[j] -= lr * (acc.dw1[i][j] / m);
+				W1[i].data[j] -= lr * (gradients.dw1[i][j] / m);
 			}
-			B1.data[i] -= lr * (acc.db1[i] / m);
-			W2[0].data[i] -= lr * (acc.dw2[i] / m);
+			B1.data[i] -= lr * (gradients.db1[i] / m);
+			W2[0].data[i] -= lr * (gradients.dw2[i] / m);
 		}
-		B2.data[0] -= lr * (acc.db2 / m);
+		B2.data[0] -= lr * (gradients.db2 / m);
 	}
 
 	
