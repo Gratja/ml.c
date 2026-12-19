@@ -129,10 +129,10 @@ void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 	for (int j = 0; j < (int)a1->length; j++)
 	{
 		float dw2j = delta * a1->data[j];
-		push(dw2j, &dw2);
+		gradients->dw2[j] += dw2j;
 	}
 
-	float db2 = delta;
+	gradients->db2 += delta;
 
 	Vector dw1[HIDDEN_LAYER_SIZE];
 	Vector db1;
@@ -145,21 +145,11 @@ void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 		for (int j = 0; j < INPUT_LAYER_SIZE; j++)
 		{
 			float dw1ij = delta1 * x->data[j];
-			push(dw1ij, &dw1[i]);
+			gradients->dw1[i][j] += dw1ij;
 		}
-		push(delta1, &db1);
+		gradients->db1[i] += delta1;
 	}
 
-	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
-	{
-		for (int j = 0; j < INPUT_LAYER_SIZE; j++)
-		{
-			gradients->dw1[i][j] += dw1[i].data[j];
-		}
-		gradients->db1[i] += db1.data[i];
-		gradients->dw2[i] += dw2.data[i];
-	}
-	gradients->db2 += db2;
 
 }
 

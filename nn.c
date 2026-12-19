@@ -24,7 +24,6 @@ void zero_grad(grad *g)
 	memset(g, 0, sizeof(*g));
 }
 
-
 float random(float min, float max)
 {
 	float scale = (float)rand() / RAND_MAX; // [0.0, 1.0]
@@ -129,10 +128,10 @@ void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 	for (int j = 0; j < (int)a1->length; j++)
 	{
 		float dw2j = delta * a1->data[j];
-		push(dw2j, &dw2);
+		gradients->dw2[j] += dw2j;
 	}
 
-	float db2 = delta;
+	gradients->db2 += delta;
 
 	Vector dw1[HIDDEN_LAYER_SIZE];
 	Vector db1;
@@ -145,22 +144,10 @@ void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 		for (int j = 0; j < INPUT_LAYER_SIZE; j++)
 		{
 			float dw1ij = delta1 * x->data[j];
-			push(dw1ij, &dw1[i]);
+			gradients->dw1[i][j] += dw1ij;
 		}
-		push(delta1, &db1);
+		gradients->db1[i] += delta1;
 	}
-
-	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
-	{
-		for (int j = 0; j < INPUT_LAYER_SIZE; j++)
-		{
-			gradients->dw1[i][j] += dw1[i].data[j];
-		}
-		gradients->db1[i] += db1.data[i];
-		gradients->dw2[i] += dw2.data[i];
-	}
-	gradients->db2 += db2;
-
 }
 
 // void train(int epochs)
@@ -211,26 +198,25 @@ int main()
 	z2.data = malloc(sizeof(float) * OUTPUT_LAYER_SIZE);
 	a1.length = z1.length = HIDDEN_LAYER_SIZE;
 	z2.length = a2.length = OUTPUT_LAYER_SIZE;
-	a1.capacity  = z1.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
-	a2.capacity  = z2.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
+	a1.capacity = z1.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
+	a2.capacity = z2.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
 
 	if (a1.data == NULL || a2.data == NULL || z1.data == NULL || z2.data == NULL)
 	{
 		printf("ALLOC FAILED");
-		return 1;					
+		return 1;
 	}
 
 	grad gradients;
 	zero_grad(&gradients);
-	
+
 	for (int epoch = 0; epoch < EPOCHS; epoch++)
 	{
-
 
 		// stores gradients
 		for (int i = 0; i < m; i++)
 		{
-			// empty init cache values	
+			// empty init cache values
 			forward_pass(&X[i], &a1, &a2, &z1, &z2);
 			backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2, &gradients);
 		}
@@ -247,7 +233,6 @@ int main()
 		B2.data[0] -= lr * (gradients.db2 / m);
 	}
 
-	
 	for (int i = 0; i < m; i++)
 	{
 		forward_pass(&X[i], &a1, &a2, &z1, &z2);
