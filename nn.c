@@ -125,7 +125,7 @@ void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 	float delta = (a2->data[0]) - y;
 	Vector dw2;
 	empty_init(&dw2);
-	for (int j = 0; j < (int)a1->length; j++)
+	for (int j = 0; j < HIDDEN_LAYER_SIZE; j++)
 	{
 		float dw2j = delta * a1->data[j];
 		gradients->dw2[j] += dw2j;

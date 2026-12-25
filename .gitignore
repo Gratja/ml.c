@@ -1,3 +1,6 @@
 .vscode
 *.exe
 nn.exe
+/mnist_files
+mnist_train.h
+*.s

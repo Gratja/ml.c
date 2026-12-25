@@ -2,19 +2,21 @@
 #include <stdlib.h>
 #include <math.h>
 #include "vector.h"
+#include "csv.h"
+#include "iris.h"
 #include <string.h>
 
-#define INPUT_LAYER_SIZE 2
-#define HIDDEN_LAYER_SIZE 8
-#define OUTPUT_LAYER_SIZE 1
-#define EPOCHS 200
+#define INPUT_LAYER_SIZE 4
+#define HIDDEN_LAYER_SIZE 64
+#define OUTPUT_LAYER_SIZE 3
+#define EPOCHS 600
 
 typedef struct
 {
 	float dw1[HIDDEN_LAYER_SIZE][INPUT_LAYER_SIZE];
 	float db1[HIDDEN_LAYER_SIZE];
-	float dw2[HIDDEN_LAYER_SIZE]; // dw2 has HIDDEN_LAYER_SIZE entries (a1 has that length)
-	float db2;
+	float dw2[OUTPUT_LAYER_SIZE][HIDDEN_LAYER_SIZE];
+	float db2[OUTPUT_LAYER_SIZE];
 } grad;
 
 /* helper functions */
@@ -23,7 +25,6 @@ void zero_grad(grad *g)
 {
 	memset(g, 0, sizeof(*g));
 }
-
 
 float random(float min, float max)
 {
@@ -58,13 +59,15 @@ float dot(Vector *a, Vector *b)
 }
 
 /* data */
-int m = 4;
-// xor dataset
-float x_data[4][2] = {{1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f}};
-float y_data[] = {1.0f, 0.0f, 1.0f, 0.0f};
+int m = 150;
+/* half adder dataset */
+// float x_data[4][2] = {{1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f}};
+// float y_data[4][2] = {{1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f,0.0f}};
+float x_data[150][4];
+float y_data[150][3];
 
-Vector X[4];
-Vector y;
+Vector X[150];
+Vector y[150];
 
 float lr = 0.05;
 
@@ -118,30 +121,42 @@ void forward_pass(Vector *X, Vector *a1, Vector *a2, Vector *z1, Vector *z2)
 	}
 }
 
-void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vector w2[], grad *gradients)
+void backward_pass(Vector *y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vector w2[], grad *gradients)
 {
 	/* backprop here */
 	/* chain rule so we gotta make all these derivatives */
 
-	float delta = (a2->data[0]) - y;
-	Vector dw2;
-	empty_init(&dw2);
-	for (int j = 0; j < (int)a1->length; j++)
+	// array of errors for the output neurons
+	float delta[OUTPUT_LAYER_SIZE];
+
+	// Vector dw2;
+	// empty_init(&dw2);
+
+	for (int i = 0; i < OUTPUT_LAYER_SIZE; i++)
 	{
-		float dw2j = delta * a1->data[j];
-		gradients->dw2[j] += dw2j;
+		float deltai = (a2->data[i]) - y->data[i];
+		delta[i] = deltai;
+		for (int j = 0; j < HIDDEN_LAYER_SIZE; j++)
+		{
+			float dw2j = deltai * a1->data[j];
+			gradients->dw2[i][j] += dw2j;
+		}
+		gradients->db2[i] += deltai;
 	}
 
-	gradients->db2 += delta;
-
-	Vector dw1[HIDDEN_LAYER_SIZE];
-	Vector db1;
-	empty_init(&db1);
+	// Vector dw1[HIDDEN_LAYER_SIZE];
+	// Vector db1;
+	// empty_init(&db1);
 
 	for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
 	{
-		float delta1 = w2[0].data[i] * delta * relu_grad(z1->data[i]);
-		empty_init(&dw1[i]);
+		// creating a sum for the errors
+		float delta1 = 0.0;
+		for (int k = 0; k < OUTPUT_LAYER_SIZE; k++)
+		{
+			delta1 += w2[k].data[i] * delta[k] * relu_grad(z1->data[i]);
+		}
+		// empty_init(&dw1[i]);
 		for (int j = 0; j < INPUT_LAYER_SIZE; j++)
 		{
 			float dw1ij = delta1 * x->data[j];
@@ -149,8 +164,6 @@ void backward_pass(float y, Vector *x, Vector *a1, Vector *a2, Vector *z1, Vecto
 		}
 		gradients->db1[i] += delta1;
 	}
-
-
 }
 
 // void train(int epochs)
@@ -164,6 +177,12 @@ int main()
 {
 
 	/* setup */
+	// assign iris
+	size_t size_samples = sizeof(samples);
+	size_t size_labels = sizeof(labels);
+	memcpy(x_data, samples, size_samples);
+	memcpy(y_data, labels, size_labels);
+
 	// seed for reproducibility
 	srand(1);
 
@@ -171,8 +190,10 @@ int main()
 	{
 		init(x_data[i], sizeof(x_data[i]), &X[i]);
 	}
-
-	init(y_data, sizeof(y_data), &y);
+	for (int i = 0; i < m; i++)
+	{
+		init(y_data[i], sizeof(y_data[i]), &y[i]);
+	}
 
 	empty_init(&B2);
 	empty_init(&B1);
@@ -201,28 +222,26 @@ int main()
 	z2.data = malloc(sizeof(float) * OUTPUT_LAYER_SIZE);
 	a1.length = z1.length = HIDDEN_LAYER_SIZE;
 	z2.length = a2.length = OUTPUT_LAYER_SIZE;
-	a1.capacity  = z1.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
-	a2.capacity  = z2.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
+	a1.capacity = z1.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
+	a2.capacity = z2.capacity = sizeof(float) * HIDDEN_LAYER_SIZE;
 
 	if (a1.data == NULL || a2.data == NULL || z1.data == NULL || z2.data == NULL)
 	{
 		printf("ALLOC FAILED");
-		return 1;					
+		return 1;
 	}
 
 	grad gradients;
 	zero_grad(&gradients);
-	
+
 	for (int epoch = 0; epoch < EPOCHS; epoch++)
 	{
-
-
 		// stores gradients
 		for (int i = 0; i < m; i++)
 		{
-			// empty init cache values	
+			// empty init cache values
 			forward_pass(&X[i], &a1, &a2, &z1, &z2);
-			backward_pass(y.data[i], &X[i], &a1, &a2, &z1, W2, &gradients);
+			backward_pass(&y[i], &X[i], &a1, &a2, &z1, W2, &gradients);
 		}
 
 		for (int i = 0; i < HIDDEN_LAYER_SIZE; i++)
@@ -231,15 +250,21 @@ int main()
 			{
 				W1[i].data[j] -= lr * (gradients.dw1[i][j] / m);
 			}
+			for (int k = 0; k < OUTPUT_LAYER_SIZE; k++)
+			{
+				W2[k].data[i] -= lr * (gradients.dw2[k][i] / m);
+			}
 			B1.data[i] -= lr * (gradients.db1[i] / m);
-			W2[0].data[i] -= lr * (gradients.dw2[i] / m);
 		}
-		B2.data[0] -= lr * (gradients.db2 / m);
+		for (int i = 0; i < OUTPUT_LAYER_SIZE; i++)
+		{
+			B2.data[i] -= lr * (gradients.db2[i] / m);
+		}
 	}
 
-	
 	for (int i = 0; i < m; i++)
 	{
+		printf("sample no: %d", i);
 		forward_pass(&X[i], &a1, &a2, &z1, &z2);
 		print_vec(&a2);
 	}
